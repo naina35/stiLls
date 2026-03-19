@@ -6,6 +6,7 @@ import ProfilePage from './pages/ProfilePage'
 import PostsPage from './pages/PostsPage'
 import NetworkPage from './pages/NetworkPage'
 import RequestsPage from './pages/RequestsPage'
+import UserProfilePage from './pages/UserProfilePage'
 
 function PrivateRoute({ children }) {
   const { isLoggedIn } = useAuth()
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="posts" element={<PostsPage />} />
         <Route path="network" element={<NetworkPage />} />
         <Route path="requests" element={<RequestsPage />} />
+        <Route path="u/:username" element={<UserProfilePage />} />
       </Route>
       <Route path="*" element={<Navigate to={isLoggedIn ? '/profile' : '/login'} replace />} />
     </Routes>

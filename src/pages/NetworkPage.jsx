@@ -1,28 +1,30 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { relsApi } from '../api'
 
-function UserRow({ user, actions }) {
+function UserRow({ user, actions, clickable }) {
+  const navigate = useNavigate()
   return (
-    <div className="user-item">
+    <div
+      className="user-item"
+      onClick={clickable ? () => navigate(`/u/${user.username}`) : undefined}
+      style={clickable ? { cursor: 'pointer' } : {}}
+    >
       <div className="user-item-left">
         <div className="user-mini-pfp">
-          {user.pfp ? (
-            <img
-              src={user.pfp}
-              alt={user.username}
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              onError={(e) => { e.target.style.display = 'none' }}
-            />
-          ) : (
-            user.username?.[0]?.toUpperCase()
-          )}
+          {user.pfp
+            ? <img src={user.pfp} alt={user.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { e.target.style.display = 'none' }} />
+            : user.username?.[0]?.toUpperCase()
+          }
         </div>
         <div>
           <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>{user.username}</div>
           {user.bio && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{user.bio}</div>}
         </div>
       </div>
-      <div className="user-item-actions">{actions}</div>
+      <div className="user-item-actions" onClick={(e) => e.stopPropagation()}>
+        {actions}
+      </div>
     </div>
   )
 }
@@ -34,15 +36,12 @@ export default function NetworkPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  // follow by ID
   const [followId, setFollowId] = useState('')
   const [followMsg, setFollowMsg] = useState('')
   const [followErr, setFollowErr] = useState('')
   const [followLoading, setFollowLoading] = useState(false)
 
-  useEffect(() => {
-    fetchAll()
-  }, [])
+  useEffect(() => { fetchAll() }, [])
 
   async function fetchAll() {
     setLoading(true)
@@ -62,30 +61,26 @@ export default function NetworkPage() {
     try {
       await relsApi.unfollow(targetId)
       setFollowing((prev) => prev.filter((u) => u.id !== targetId))
-    } catch (err) {
-      setError(err.message)
-    }
+    } catch (err) { setError(err.message) }
   }
 
   async function handleRemoveFollower(followerId) {
     try {
       await relsApi.removeFollower(followerId)
       setFollowers((prev) => prev.filter((u) => u.id !== followerId))
-    } catch (err) {
-      setError(err.message)
-    }
+    } catch (err) { setError(err.message) }
   }
 
   async function handleFollowById(e) {
     e.preventDefault()
     setFollowMsg('')
     setFollowErr('')
-    const id = followId.trim()
-    
+    const id = parseInt(followId.trim())
+    if (isNaN(id)) { setFollowErr('Enter a valid user ID.'); return }
     setFollowLoading(true)
     try {
       await relsApi.sendFollowRequest(id)
-      setFollowMsg(`Follow request sent to user ${id}.`)
+      setFollowMsg(`Follow request sent to user #${id}.`)
       setFollowId('')
     } catch (err) {
       setFollowErr(err.message)
@@ -100,16 +95,15 @@ export default function NetworkPage() {
         <h1 className="page-title">Network</h1>
       </div>
 
-      {/* Follow by ID */}
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <p className="form-label" style={{ marginBottom: '0.6rem' }}>Send a follow request by username</p>
+        <p className="form-label" style={{ marginBottom: '0.6rem' }}>Send a follow request by user ID</p>
         {followErr && <div className="error-msg">{followErr}</div>}
         {followMsg && <div className="success-msg">{followMsg}</div>}
         <form onSubmit={handleFollowById} style={{ display: 'flex', gap: '0.75rem' }}>
           <input
             className="form-input"
-            type="text"
-            placeholder="Username"
+            type="number"
+            placeholder="User ID"
             value={followId}
             onChange={(e) => setFollowId(e.target.value)}
             style={{ width: '160px' }}
@@ -134,37 +128,21 @@ export default function NetworkPage() {
       {loading ? (
         <p className="loading">Loading...</p>
       ) : tab === 'followers' ? (
-        followers.length === 0 ? (
-          <p className="empty-state">Nobody follows you yet.</p>
-        ) : (
-          followers.map((u) => (
-            <UserRow
-              key={u.id}
-              user={u}
-              actions={
-                <button className="btn btn-danger btn-sm" onClick={() => handleRemoveFollower(u.id)}>
-                  Remove
-                </button>
-              }
-            />
+        followers.length === 0
+          ? <p className="empty-state">Nobody follows you yet.</p>
+          : followers.map((u) => (
+            <UserRow key={u.id} user={u} clickable={false} actions={
+              <button className="btn btn-danger btn-sm" onClick={() => handleRemoveFollower(u.id)}>Remove</button>
+            } />
           ))
-        )
       ) : (
-        following.length === 0 ? (
-          <p className="empty-state">You're not following anyone yet.</p>
-        ) : (
-          following.map((u) => (
-            <UserRow
-              key={u.id}
-              user={u}
-              actions={
-                <button className="btn btn-danger btn-sm" onClick={() => handleUnfollow(u.id)}>
-                  Unfollow
-                </button>
-              }
-            />
+        following.length === 0
+          ? <p className="empty-state">You're not following anyone yet.</p>
+          : following.map((u) => (
+            <UserRow key={u.id} user={u} clickable={true} actions={
+              <button className="btn btn-danger btn-sm" onClick={() => handleUnfollow(u.id)}>Unfollow</button>
+            } />
           ))
-        )
       )}
     </>
   )

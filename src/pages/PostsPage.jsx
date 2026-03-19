@@ -11,12 +11,9 @@ function PostCard({ post, onDelete }) {
   }
 
   return (
-    <div className="post-card">
-      {post.pic
-        ? <img className="post-img" src={post.pic} alt="post" />
-        : <div className="post-img-placeholder">No image</div>
-      }
-      <div className="post-body">
+    <div className="post-card" style={!post.pic ? { background: 'var(--blue-light)' } : {}}>
+      {post.pic && <img className="post-img" src={post.pic} alt="post" />}
+      <div className="post-body" style={!post.pic ? { borderTop: 'none', minHeight: '80px', display: 'flex', flexDirection: 'column', justifyContent: 'center' } : {}}>
         {post.caption && <p className="post-caption">{post.caption}</p>}
         <button className="btn btn-danger btn-sm" onClick={handleDelete} disabled={deleting}>
           {deleting ? '...' : 'Delete'}
