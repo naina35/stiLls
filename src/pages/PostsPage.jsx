@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { postsApi } from '../api'
 
 function PostCard({ post, onDelete }) {
@@ -6,35 +6,19 @@ function PostCard({ post, onDelete }) {
 
   async function handleDelete() {
     setDeleting(true)
-    try {
-      await onDelete(post.id)
-    } finally {
-      setDeleting(false)
-    }
+    try { await onDelete(post.id) }
+    finally { setDeleting(false) }
   }
 
   return (
     <div className="post-card">
-      {post.pic ? (
-        <img
-          className="post-img"
-          src={post.pic}
-          alt="post"
-          onError={(e) => {
-            e.target.style.display = 'none'
-            e.target.nextSibling && (e.target.nextSibling.style.display = 'flex')
-          }}
-        />
-      ) : (
-        <div className="post-img-placeholder">No image</div>
-      )}
+      {post.pic
+        ? <img className="post-img" src={post.pic} alt="post" />
+        : <div className="post-img-placeholder">No image</div>
+      }
       <div className="post-body">
         {post.caption && <p className="post-caption">{post.caption}</p>}
-        <button
-          className="btn btn-danger btn-sm"
-          onClick={handleDelete}
-          disabled={deleting}
-        >
+        <button className="btn btn-danger btn-sm" onClick={handleDelete} disabled={deleting}>
           {deleting ? '...' : 'Delete'}
         </button>
       </div>
@@ -47,16 +31,20 @@ export default function PostsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  // new post form
-  const [pic, setPic] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const [picFile, setPicFile] = useState(null)
+  const [picPreview, setPicPreview] = useState(null)
   const [caption, setCaption] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
-  const [showForm, setShowForm] = useState(false)
+  const fileInputRef = useRef(null)
 
+  useEffect(() => { fetchPosts() }, [])
+
+  // Clean up preview URL on unmount
   useEffect(() => {
-    fetchPosts()
-  }, [])
+    return () => { if (picPreview) URL.revokeObjectURL(picPreview) }
+  }, [picPreview])
 
   async function fetchPosts() {
     setLoading(true)
@@ -70,20 +58,39 @@ export default function PostsPage() {
     }
   }
 
+  function handleFileChange(e) {
+    const file = e.target.files[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setCreateError('Please select an image file.')
+      return
+    }
+    setPicFile(file)
+    if (picPreview) URL.revokeObjectURL(picPreview)
+    setPicPreview(URL.createObjectURL(file))
+  }
+
+  function resetForm() {
+    setPicFile(null)
+    if (picPreview) { URL.revokeObjectURL(picPreview); setPicPreview(null) }
+    setCaption('')
+    setCreateError('')
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
   async function handleCreate(e) {
     e.preventDefault()
     setCreateError('')
-    if (!pic.trim() && !caption.trim()) {
-      setCreateError('Add at least an image URL or a caption.')
+    if (!picFile && !caption.trim()) {
+      setCreateError('Add at least an image or a caption.')
       return
     }
     setCreating(true)
     try {
-      await postsApi.createPost(pic.trim() || null, caption.trim() || null)
-      setPic('')
-      setCaption('')
+      const newPost = await postsApi.createPost(picFile || null, caption.trim() || null)
+      setPosts((prev) => [newPost, ...prev])
+      resetForm()
       setShowForm(false)
-      await fetchPosts()
     } catch (err) {
       setCreateError(err.message)
     } finally {
@@ -111,7 +118,7 @@ export default function PostsPage() {
       <div style={{ marginBottom: '1.5rem' }}>
         <button
           className="btn btn-primary"
-          onClick={() => { setShowForm((v) => !v); setCreateError('') }}
+          onClick={() => { setShowForm((v) => !v); resetForm() }}
         >
           {showForm ? 'Cancel' : '+ New Post'}
         </button>
@@ -121,16 +128,47 @@ export default function PostsPage() {
         <div className="card" style={{ marginBottom: '1.5rem' }}>
           {createError && <div className="error-msg">{createError}</div>}
           <form onSubmit={handleCreate}>
+            {/* Image picker */}
             <div className="form-group">
-              <label className="form-label">Image URL</label>
+              <label className="form-label">Image</label>
               <input
-                className="form-input"
-                type="text"
-                value={pic}
-                onChange={(e) => setPic(e.target.value)}
-                placeholder="https://..."
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handleFileChange}
               />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => fileInputRef.current.click()}
+                >
+                  {picFile ? 'Change image' : 'Choose image'}
+                </button>
+                {picFile && (
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                    {picFile.name}
+                  </span>
+                )}
+              </div>
+              {/* Preview */}
+              {picPreview && (
+                <img
+                  src={picPreview}
+                  alt="preview"
+                  style={{
+                    marginTop: '0.75rem',
+                    width: '100%',
+                    maxHeight: '240px',
+                    objectFit: 'cover',
+                    border: '2px solid var(--border)',
+                    display: 'block',
+                  }}
+                />
+              )}
             </div>
+
             <div className="form-group">
               <label className="form-label">Caption</label>
               <textarea
@@ -140,6 +178,7 @@ export default function PostsPage() {
                 placeholder="Say something..."
               />
             </div>
+
             <button type="submit" className="btn btn-primary" disabled={creating}>
               {creating ? 'Posting...' : 'Post'}
             </button>

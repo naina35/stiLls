@@ -1,6 +1,5 @@
 export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-
 function getAuthHeaders() {
   const token = localStorage.getItem('accessToken');
   return {
@@ -16,10 +15,8 @@ async function request(path, options = {}) {
   });
 
   if (res.status === 401) {
-    // Try to refresh
     const refreshed = await tryRefresh();
     if (refreshed) {
-      // Retry original request with new token
       const retryRes = await fetch(`${BASE_URL}${path}`, {
         ...options,
         headers: { ...getAuthHeaders(), ...(options.headers || {}) },
@@ -43,6 +40,22 @@ async function request(path, options = {}) {
   }
 
   return res.json();
+}
+
+// Shared helper for multipart/FormData requests (no Content-Type header)
+function multipartRequest(path, method, formData) {
+  const token = localStorage.getItem('accessToken');
+  return fetch(`${BASE_URL}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  }).then(async (res) => {
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'Request failed' }));
+      throw new Error(err.error || 'Request failed');
+    }
+    return res.json();
+  });
 }
 
 async function tryRefresh() {
@@ -77,19 +90,29 @@ export const authApi = {
 export const userApi = {
   getProfile: () => request('/users/profile'),
 
-  updateProfile: (data) =>
-    request('/users/profile', { method: 'PATCH', body: JSON.stringify(data) }),
+  updateProfile: (data, pfpFile) => {
+    if (pfpFile) {
+      const formData = new FormData();
+      formData.append('pfp', pfpFile);
+      if (data.bio !== undefined) formData.append('bio', data.bio);
+      return multipartRequest('/users/profile', 'PATCH', formData);
+    }
+    return request('/users/profile', { method: 'PATCH', body: JSON.stringify(data) });
+  },
 
-  deleteProfile: () =>
-    request('/users/profile', { method: 'DELETE' }),
+  deleteProfile: () => request('/users/profile', { method: 'DELETE' }),
 };
 
 // POSTS
 export const postsApi = {
   getMyPosts: () => request('/users/posts'),
 
-  createPost: (pic, caption) =>
-    request('/users/posts', { method: 'POST', body: JSON.stringify({ pic, caption }) }),
+  createPost: (picFile, caption) => {
+    const formData = new FormData();
+    if (picFile) formData.append('pic', picFile);
+    if (caption) formData.append('caption', caption);
+    return multipartRequest('/users/posts', 'POST', formData);
+  },
 
   getPost: (postId) => request(`/users/posts/${postId}`),
 

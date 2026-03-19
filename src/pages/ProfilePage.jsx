@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { userApi } from '../api'
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
@@ -25,7 +25,9 @@ export default function ProfilePage() {
   // edit mode
   const [editing, setEditing] = useState(false)
   const [bio, setBio] = useState('')
-  const [pfp, setPfp] = useState('')
+  const [pfpFile, setPfpFile] = useState(null)       // actual File object
+  const [pfpPreview, setPfpPreview] = useState(null) // local object URL for preview
+  const fileInputRef = useRef(null)
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
 
@@ -37,18 +39,45 @@ export default function ProfilePage() {
     fetchProfile()
   }, [])
 
+  // Clean up object URL on unmount
+  useEffect(() => {
+    return () => { if (pfpPreview) URL.revokeObjectURL(pfpPreview) }
+  }, [pfpPreview])
+
   async function fetchProfile() {
-    setLoading(true)
-    try {
-      const data = await userApi.getProfile()
-      setProfile(data)
-      setBio(data.bio || '')
-      setPfp(data.pfp || '')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
+  setLoading(true)
+  try {
+    const data = await userApi.getProfile()
+    setProfile(data)
+    setBio(data.bio || '')
+    setPfpPreview(null)  // reset any local preview
+    // No need to set pfpFile, it will only be used for new uploads
+  } catch (err) {
+    setError(err.message)
+  } finally {
+    setLoading(false)
+  }
+}
+
+  function handleFileChange(e) {
+    const file = e.target.files[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file.')
+      return
     }
+    setPfpFile(file)
+    if (pfpPreview) URL.revokeObjectURL(pfpPreview)
+    setPfpPreview(URL.createObjectURL(file))
+  }
+
+  function handleCancelEdit() {
+    setEditing(false)
+    setError('')
+    setSaveMsg('')
+    setPfpFile(null)
+    if (pfpPreview) { URL.revokeObjectURL(pfpPreview); setPfpPreview(null) }
+    setBio(profile?.bio || '')
   }
 
   async function handleSave(e) {
@@ -56,18 +85,24 @@ export default function ProfilePage() {
     setSaving(true)
     setSaveMsg('')
     setError('')
+
+    const bioChanged = bio !== (profile.bio || '')
+
+    if (!pfpFile && !bioChanged) {
+      setSaveMsg('Nothing changed.')
+      setSaving(false)
+      return
+    }
+
     try {
       const payload = {}
-      if (bio !== (profile.bio || '')) payload.bio = bio
-      if (pfp !== (profile.pfp || '')) payload.pfp = pfp
-      if (Object.keys(payload).length === 0) {
-        setSaveMsg('Nothing changed.')
-        setSaving(false)
-        return
-      }
-      const updated = await userApi.updateProfile(payload)
+      if (bioChanged) payload.bio = bio
+
+      const updated = await userApi.updateProfile(payload, pfpFile || undefined)
       setProfile(updated)
       setSaveMsg('Profile updated.')
+      setPfpFile(null)
+      if (pfpPreview) { URL.revokeObjectURL(pfpPreview); setPfpPreview(null) }
       setEditing(false)
     } catch (err) {
       setError(err.message)
@@ -90,6 +125,8 @@ export default function ProfilePage() {
 
   if (loading) return <p className="loading">Loading profile...</p>
 
+  const previewSrc = pfpPreview || profile?.pfp
+
   return (
     <>
       <div className="page-header">
@@ -102,7 +139,7 @@ export default function ProfilePage() {
       {profile && (
         <>
           <div className="profile-header">
-            <Avatar username={profile.username} pfp={profile.pfp} />
+            <Avatar username={profile.username} pfp={editing ? previewSrc : profile.pfp} />
             <div className="profile-info">
               <div className="profile-username">{profile.username}</div>
               <div className="profile-bio">{profile.bio || 'No bio yet.'}</div>
@@ -130,21 +167,42 @@ export default function ProfilePage() {
                   onChange={(e) => setBio(e.target.value)}
                 />
               </div>
+
               <div className="form-group">
-                <label className="form-label">Profile picture URL</label>
+                <label className="form-label">Profile picture</label>
                 <input
-                  className="form-input"
-                  type="text"
-                  value={pfp}
-                  onChange={(e) => setPfp(e.target.value)}
-                  placeholder="https://..."
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleFileChange}
                 />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                  {previewSrc && (
+                    <div className="pfp-circle" style={{ width: 48, height: 48 }}>
+                      <img src={previewSrc} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => fileInputRef.current.click()}
+                  >
+                    {pfpFile ? 'Change image' : 'Upload image'}
+                  </button>
+                  {pfpFile && (
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {pfpFile.name}
+                    </span>
+                  )}
+                </div>
               </div>
+
               <div style={{ display: 'flex', gap: '0.75rem' }}>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
                   {saving ? 'Saving...' : 'Save'}
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>
+                <button type="button" className="btn btn-ghost" onClick={handleCancelEdit}>
                   Cancel
                 </button>
               </div>
