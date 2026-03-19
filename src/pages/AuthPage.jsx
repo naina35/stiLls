@@ -39,7 +39,7 @@ export default function AuthPage() {
         <p className="auth-tagline">minimal social. maximum signal.</p>
       </div>
       <div className="auth-right">
-        <h1 className="auth-title">{mode === 'login' ? 'Welcome back.' : 'Join reet.'}</h1>
+        <h1 className="auth-title">{mode === 'login' ? 'Welcome back.' : 'Join STIlLS.'}</h1>
         <p className="auth-subtitle">{mode === 'login' ? 'Sign in to continue' : 'Create your account'}</p>
 
         {error && <div className="error-msg">{error}</div>}
