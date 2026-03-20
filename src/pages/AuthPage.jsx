@@ -24,7 +24,7 @@ export default function AuthPage() {
       const fn = mode === 'login' ? authApi.login : authApi.register
       const data = await fn(username.trim(), password)
       login(data.accessToken, data.refreshToken)
-      navigate('/profile')
+      navigate('/feed')
     } catch (err) {
       setError(err.message)
     } finally {

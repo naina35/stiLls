@@ -2,6 +2,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const NAV = [
+  { to: '/feed',label:'Home'},
   { to: '/profile', label: 'Profile' },
   { to: '/posts', label: 'Posts' },
   { to: '/network', label: 'Network' },

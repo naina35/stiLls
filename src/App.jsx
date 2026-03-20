@@ -7,7 +7,7 @@ import PostsPage from './pages/PostsPage'
 import NetworkPage from './pages/NetworkPage'
 import RequestsPage from './pages/RequestsPage'
 import UserProfilePage from './pages/UserProfilePage'
-
+import FeedPage from './pages/FeedPage'
 function PrivateRoute({ children }) {
   const { isLoggedIn } = useAuth()
   return isLoggedIn ? children : <Navigate to="/login" replace />
@@ -20,7 +20,7 @@ export default function App() {
     <Routes>
       <Route
         path="/login"
-        element={isLoggedIn ? <Navigate to="/profile" replace /> : <AuthPage />}
+        element={isLoggedIn ? <Navigate to="/feed" replace /> : <AuthPage />}
       />
       <Route
         path="/"
@@ -30,14 +30,15 @@ export default function App() {
           </PrivateRoute>
         }
       >
-        <Route index element={<Navigate to="/profile" replace />} />
+        <Route index element={<Navigate to="/feed" replace />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="posts" element={<PostsPage />} />
         <Route path="network" element={<NetworkPage />} />
         <Route path="requests" element={<RequestsPage />} />
         <Route path="u/:username" element={<UserProfilePage />} />
+        <Route path="feed" element={<FeedPage />} />
       </Route>
-      <Route path="*" element={<Navigate to={isLoggedIn ? '/profile' : '/login'} replace />} />
+      <Route path="*" element={<Navigate to={isLoggedIn ? '/feed' : '/login'} replace />} />
     </Routes>
   )
 }
