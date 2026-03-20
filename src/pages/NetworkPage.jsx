@@ -75,12 +75,12 @@ export default function NetworkPage() {
     e.preventDefault()
     setFollowMsg('')
     setFollowErr('')
-    const id = parseInt(followId.trim())
-    if (isNaN(id)) { setFollowErr('Enter a valid user ID.'); return }
+    const id = followId.trim()
+    //if (isNaN(id)) { setFollowErr('Enter a valid user ID.'); return }
     setFollowLoading(true)
     try {
       await relsApi.sendFollowRequest(id)
-      setFollowMsg(`Follow request sent to user #${id}.`)
+      setFollowMsg(`Follow request sent to user ${id}.`)
       setFollowId('')
     } catch (err) {
       setFollowErr(err.message)
@@ -96,14 +96,14 @@ export default function NetworkPage() {
       </div>
 
       <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <p className="form-label" style={{ marginBottom: '0.6rem' }}>Send a follow request by user ID</p>
+        <p className="form-label" style={{ marginBottom: '0.6rem' }}>Send a follow request by username</p>
         {followErr && <div className="error-msg">{followErr}</div>}
         {followMsg && <div className="success-msg">{followMsg}</div>}
         <form onSubmit={handleFollowById} style={{ display: 'flex', gap: '0.75rem' }}>
           <input
             className="form-input"
-            type="number"
-            placeholder="User ID"
+            type="text"
+            placeholder="username"
             value={followId}
             onChange={(e) => setFollowId(e.target.value)}
             style={{ width: '160px' }}
